@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-CJ1R31HYIKeq+PF8yT0+3sd2sGYo0hcJkcmQ21uSNlQ='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-bIJiOfoE8+bNFTmoU/b33eCQj67MKjnH2o1M48liWSg='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -323,6 +323,7 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
   <div class="sh-body">
     <!-- step 1 -->
     <div id="step1">
+      <div id="closedDay" class="alert hidden" role="status"></div>
       <div id="lines"></div>
       <div class="tot"><span>Subtotal</span><span id="sub1"></span></div>
       <div class="tot"><span>Taxa de entrega</span><span id="fee1"></span></div>
@@ -410,7 +411,7 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
       <li>Preços, itens e disponibilidade podem mudar sem aviso. Em caso de diferença, vale o que a loja confirmar.</li>
       <li>A taxa de entrega é calculada pela região escolhida no pedido (<span data-k="taxas">Caldas do Jorro R$ 3,00; Jorrinho e Tucano R$ 6,00</span>). Pagamento com vale-refeição (VR) tem taxa de <span data-k="taxaVR">R$ 2,00</span>. O pagamento é combinado diretamente com a loja; nenhum pagamento é feito pelo site.</li>
       <li>Entregas em Caldas do Jorro e região, <span data-k="horario-termos">das 18h30 às 00h30, todos os dias exceto às terças</span>.</li>
-      <li>Pedidos enviados fora do horário são respondidos quando a loja abrir.</li>
+      <li>Pedidos enviados fora do horário são respondidos quando a loja abrir. <span data-k="bloqueio-termos"></span></li>
     </ul>
 
     <h4>Contato</h4>
@@ -710,6 +711,7 @@ function syncInfo(){
   set("horario-curto",`Delivery ${ab} às ${fe} · fechado ${fd}`);
   set("horario-longo",`Aberto todos os dias, exceto ${fd} · Delivery das ${ab} às ${fe}`);
   set("horario-termos",`das ${ab} às ${fe}, todos os dias exceto ${fd}`);
+  set("bloqueio-termos",`No dia em que a loja não abre (${DIAS[CONFIG.diaFechado]}), o envio de pedidos fica bloqueado.`);
   set("taxaVR", brl(CONFIG.taxaVR)); $("#vrSmall").textContent="+ "+brl(CONFIG.taxaVR); $("#vrTaxa").textContent=brl(CONFIG.taxaVR);
   set("taxas", CONFIG.regioes.map(r=>`${r.nome} ${r.taxa?brl(r.taxa):"grátis"}`).join("; "));
   set("tels",tels); set("tel-main",fmtTel(CONFIG.whatsappPedidos));
@@ -737,6 +739,23 @@ function closedMsg(){
   const {wd,min}=nowLocal();
   if (wd===CONFIG.diaFechado && min>=toMin(CONFIG.fecha)) return `Hoje (${DIAS[CONFIG.diaFechado]}) não abrimos — voltamos amanhã às ${hh(CONFIG.abre)}`;
   return `Abrimos hoje às ${hh(CONFIG.abre)}`;
+}
+/* Dia em que a loja não abre: do fim do expediente anterior (ex.: terça 00h30) até as 5h do dia seguinte */
+function diaFechadoAgora(){
+  const {wd,min}=nowLocal(), D=CONFIG.diaFechado;
+  return (wd===D && min>=toMin(CONFIG.fecha)) || (wd===(D+1)%7 && min<300);
+}
+function bloqueioMsg(){
+  const {wd}=nowLocal(), D=CONFIG.diaFechado, prox=DIAS[(D+1)%7], ab=hh(CONFIG.abre);
+  return wd===D
+    ? `Hoje (${DIAS[D]}) a loja não abre, então não estamos recebendo pedidos. Voltamos amanhã (${prox}) às ${ab}. Seu carrinho fica salvo.`
+    : `A loja não abriu ontem (${DIAS[D]}), então não estamos recebendo pedidos agora. Voltamos hoje (${prox}) às ${ab}. Seu carrinho fica salvo.`;
+}
+function bloqueado(){
+  if(!diaFechadoAgora()) return false;
+  goStep(1);
+  toast("Hoje não estamos recebendo pedidos.");
+  return true;
 }
 function renderStatus(){
   const o=isOpen(); $("#status").classList.toggle("open",o);
@@ -980,19 +999,20 @@ function goStep(n){
     const w=$("#closedWarn"); const o=isOpen();
     w.classList.toggle("hidden",o); if(!o) w.textContent=`Estamos fechados agora (${closedMsg().toLowerCase()}). Você pode enviar o pedido e a loja responde assim que abrir.`;
   }
-  if(n===1) renderLines();
+  if(n===1){ renderLines(); const b=diaFechadoAgora(), c=$("#closedDay"); c.classList.toggle("hidden",!b); if(b) c.textContent=bloqueioMsg(); }
   foot();
   document.querySelector("#cartSheet .sh-body").scrollTop=0;
 }
 function foot(){
   const f=$("#ckFoot");
-  if(step===1) f.innerHTML=`<button class="btn ghost" data-close2>Continuar comprando</button><button class="btn" id="go2" ${cart.length?"":"disabled"}>Avançar</button>`;
+  if(step===1) f.innerHTML=`<button class="btn ghost" data-close2>Continuar comprando</button><button class="btn" id="go2" ${cart.length&&!diaFechadoAgora()?"":"disabled"}>Avançar</button>`;
   if(step===2) f.innerHTML=`<button class="btn ghost" id="back1">Voltar</button><button class="btn" id="go3">Revisar pedido</button>`;
   if(step===3) f.innerHTML=`<button class="btn ghost" id="back2">Voltar</button><a class="btn wa" id="send" href="${waLink()}" target="_blank" rel="noopener">${ICON_WA} Enviar no WhatsApp</a>`;
 }
 $("#ckFoot").addEventListener("click",async e=>{
   const t=e.target.closest("button,a"); if(!t || t.disabled) return;
   if(t.hasAttribute("data-close2")) hide();
+  if((t.id==="go2"||t.id==="go3"||t.id==="send") && bloqueado()) return;
   if(t.id==="go2") goStep(2);
   if(t.id==="back1") goStep(1);
   if(t.id==="back2") goStep(2);
@@ -1122,6 +1142,7 @@ $("#cfOv").addEventListener("click",e=>{ if(e.target.id==="cfOv") closeConfirm()
 let sending=false;
 $("#cfGo").addEventListener("click",e=>{
   if(sending){ e.preventDefault(); return; }
+  if(diaFechadoAgora()){ e.preventDefault(); closeConfirm(); bloqueado(); return; }
   sending=true; setTimeout(()=>{ sending=false; },2500);
   setTimeout(()=>{ closeConfirm(); toast("Pedido aberto no WhatsApp. Aguarde a confirmação do atendente."); },300);
 });
