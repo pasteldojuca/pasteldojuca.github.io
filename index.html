@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-bIJiOfoE8+bNFTmoU/b33eCQj67MKjnH2o1M48liWSg='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-hGXyTnbJZQPbfa3EpaXu2grW/tIzg3+ruFDI8mR43uc='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -677,8 +677,13 @@ function sanitizeCart(list){
     const it=ITEMS[l.id]; if(!it || it.off || !hojeTem(it)) return;
     const q=Math.floor(+l.q); if(!(q>=1)) return;
     const g=groupOf(it); const ex=[]; const sel=[]; let add=0; let txt="";
-    if(g && g.type!=="text" && Array.isArray(l.sel)){
-      [...new Set(l.sel.map(Number))].forEach(k=>{
+    let idx = Array.isArray(l.sel) ? l.sel.map(Number) : [];
+    if(g && g.type!=="text" && Array.isArray(l.ex) && l.ex.length){
+      const pre = g.title+": ";
+      idx = l.ex.map(x=>{ const n=String(x); return g.opts.findIndex(o=>o[0]===(g.type==="single"&&n.startsWith(pre)?n.slice(pre.length):n)); }).filter(k=>k>=0);
+    }
+    if(g && g.type!=="text" && idx.length){
+      [...new Set(idx)].forEach(k=>{
         const o=g.opts[k]; if(!o || (g.type==="single" && g.none && k===0)) return;
         if(g.type==="single" && sel.length) return;
         sel.push(k); ex.push(g.type==="single" ? g.title+": "+o[0] : o[0]); add+=o[1];
@@ -741,12 +746,14 @@ function closedMsg(){
   return `Abrimos hoje às ${hh(CONFIG.abre)}`;
 }
 /* Dia em que a loja não abre: do fim do expediente anterior (ex.: terça 00h30) até as 5h do dia seguinte */
-function diaFechadoAgora(){
+function diaFolga(){
   const {wd,min}=nowLocal(), D=CONFIG.diaFechado;
   return (wd===D && min>=toMin(CONFIG.fecha)) || (wd===(D+1)%7 && min<300);
 }
+function diaFechadoAgora(){ return diaFolga() || fechadoPainel(); }
 function bloqueioMsg(){
   const {wd}=nowLocal(), D=CONFIG.diaFechado, prox=DIAS[(D+1)%7], ab=hh(CONFIG.abre);
+  if(fechadoPainel() && !diaFolga()) return `Hoje a loja não está recebendo pedidos${fechadoMotivo?" ("+fechadoMotivo+")":""}. Voltamos amanhã às ${ab}. Seu carrinho fica salvo.`;
   return wd===D
     ? `Hoje (${DIAS[D]}) a loja não abre, então não estamos recebendo pedidos. Voltamos amanhã (${prox}) às ${ab}. Seu carrinho fica salvo.`
     : `A loja não abriu ontem (${DIAS[D]}), então não estamos recebendo pedidos agora. Voltamos hoje (${prox}) às ${ab}. Seu carrinho fica salvo.`;
@@ -758,8 +765,8 @@ function bloqueado(){
   return true;
 }
 function renderStatus(){
-  const o=isOpen(); $("#status").classList.toggle("open",o);
-  $("#statusTxt").textContent = o ? `Aberto agora · delivery até ${hh(CONFIG.fecha)}` : "Fechado · " + closedMsg();
+  const fp=fechadoPainel(), o=isOpen() && !fp; $("#status").classList.toggle("open",o);
+  $("#statusTxt").textContent = fp ? "Fechado hoje · pedidos voltam amanhã às "+hh(CONFIG.abre) : o ? `Aberto agora · delivery até ${hh(CONFIG.fecha)}` : "Fechado · " + closedMsg();
 }
 
 /* ----- Cardápio ----- */
@@ -1215,12 +1222,41 @@ function parseCSV(t){
   return rows;
 }
 const money = s => parseFloat(String(s).replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",","."));
+/* Loja fechada pelo painel (feriado, folga extra): vale até o horário que o painel definiu */
+let fechadoAte=0, fechadoMotivo="";
+function fechadoPainel(){ return fechadoAte>Date.now(); }
+async function loadCardapio(){
+  try{
+    const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),6000);
+    const r = await fetch("/api/cardapio",{signal:ctl.signal}); clearTimeout(t);
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if(!d || !Array.isArray(d.linhas) || !d.linhas.length) throw new Error("vazio");
+    if(d.adicionais && typeof d.adicionais==="object"){
+      ["pastel","lanche"].forEach(g=>{
+        const l=d.adicionais[g]; if(!Array.isArray(l)) return;
+        const ok=l.filter(o=>Array.isArray(o)&&typeof o[0]==="string"&&o[0].trim()&&isFinite(+o[1])&&+o[1]>=0&&+o[1]<=500).slice(0,60).map(o=>[o[0].trim().slice(0,60),Math.round(+o[1]*100)/100]);
+        if(GROUPS[g]) GROUPS[g].opts=ok;
+      });
+    }
+    const f=d.fechado; fechadoAte = f && +f.restante>0 ? Date.now()+Math.min(+f.restante,36*3600e3) : 0;
+    fechadoMotivo = f && typeof f.motivo==="string" ? f.motivo.slice(0,80) : "";
+    const rows=d.linhas.map(r=>Array.isArray(r)?r.map((v,i)=>i===3?String(v).replace(".",","):String(v==null?"":v)):[]);
+    aplicaTabela(["categoria","item","descricao","preco","disponivel","pergunta"], rows);
+    renderStatus();
+  }catch(e){ console.warn("Painel indisponível, lendo a planilha.", e); await loadSheet(); }
+}
 async function loadSheet(){
   if(!CONFIG.planilhaCSV) return;
   try{
     const r = await fetch(CONFIG.planilhaCSV,{cache:"no-store"}); if(!r.ok) throw new Error(r.status);
     const txt = await r.text(); if(txt.length>500000) throw new Error("grande demais");
     const rows = parseCSV(txt).slice(0,1001); const h = (rows.shift()||[]).map(slug);
+    aplicaTabela(h, rows);
+  }catch(e){ console.warn("Planilha indisponível, usando cardápio embutido.", e); }
+}
+function aplicaTabela(h, rows){
+  {
     const ci=h.indexOf("categoria"), ni=h.indexOf("item"), di=h.indexOf("descricao"), pi=h.indexOf("preco"), ai=h.indexOf("disponivel"), qi=h.indexOf("pergunta");
     if(ci<0||ni<0||pi<0) throw new Error("colunas");
     const base={}; MENU.forEach(c=>base[slug(c.t)]=c);
@@ -1248,11 +1284,11 @@ async function loadSheet(){
     buildMenu(cats); syncInfo();
     cart = sanitizeCart(cart); store.set("cart",cart);
     renderCats(); render($("#q").value); renderBar();
-  }catch(e){ console.warn("Planilha indisponível, usando cardápio embutido.", e); }
+  }
 }
 
 syncInfo(); renderStatus(); setInterval(renderStatus,60000);
-render(); renderBar(); loadSheet();
+render(); renderBar(); loadCardapio();
 </script>
 </body>
 </html>

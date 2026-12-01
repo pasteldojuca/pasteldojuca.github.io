@@ -3,6 +3,8 @@
 // - POST /api/entrega : guarda por 24 h a mensagem curta do entregador e devolve um código
 //   (grava no D1, que é consistente na hora; o KV fica como cópia de segurança)
 // - GET  /e/<código>  : abre o WhatsApp com essa mensagem (o atendente escolhe o entregador)
+// - /painel e /api/painel/* : painel do cardápio (ver painel.js)
+// - GET  /api/cardapio : cardápio para o site (itens, adicionais e loja fechada hoje)
 
 const SEC = {
   "X-Content-Type-Options": "nosniff",
@@ -22,12 +24,21 @@ async function limpar(env) {
 }
 const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
+import { painel, cardapioPublico, avisoPlanilha, puxarPlanilha, limpezaPainel } from "./painel.js";
+
 export default {
-  async scheduled(_ev, env) { await limpar(env); },
+  async scheduled(ev, env) {
+    if (ev.cron === "17 * * * *") { await limpar(env); await limpezaPainel(env); return; }
+    // a cada 5 min: traz as mudanças feitas na planilha do Google
+    try { await puxarPlanilha(env, "automático"); } catch (e) { console.error("sync planilha", e && e.message); }
+  },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === "/api/entrega") return criar(req, env, ctx);
     if (url.pathname.startsWith("/e/")) return abrir(url, env);
+    if (url.pathname === "/api/cardapio") return cardapioPublico(req, env, ctx);
+    if (url.pathname === "/api/planilha/aviso") return avisoPlanilha(req, env, ctx);
+    if (url.pathname === "/painel" || url.pathname.startsWith("/painel/") || url.pathname.startsWith("/api/painel/")) return painel(req, env, ctx);
 
     const res = await env.ASSETS.fetch(req);
     if (res.status === 404) return naoEncontrado(req, env);
