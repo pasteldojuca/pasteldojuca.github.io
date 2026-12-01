@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-hGXyTnbJZQPbfa3EpaXu2grW/tIzg3+ruFDI8mR43uc='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-PEApfP3rb3w+KV+3ADj6bvC9Ypmes6qMINHm25HY3hw='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -85,6 +85,7 @@ section.cat{padding-top:26px;scroll-margin-top:118px}
 .item:hover{border-color:#3b3b3b}
 .item:active{transform:scale(.99)}
 .item.off{opacity:.45;cursor:not-allowed}
+.item.pisca{border-color:var(--yellow,oklch(0.82 0.16 80));box-shadow:0 0 0 3px oklch(0.82 0.16 80 / .35)}
 .item .sd{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--yellow);border:1px solid color-mix(in oklch,var(--yellow) 45%,transparent);border-radius:6px;padding:2px 6px}
 .item.off .add{background:var(--panel2);color:var(--muted);width:auto;padding:0 10px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .edit{color:var(--yellow);font-weight:600;font-size:13.5px;margin-top:4px;text-decoration:underline;text-underline-offset:3px}
@@ -709,14 +710,25 @@ function nowLocal(){
 const DIAS=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
 const DIAS_PL=["aos domingos","às segundas","às terças","às quartas","às quintas","às sextas","aos sábados"];
 const hh = s => { const [h,m]=s.split(":"); return `${String(+h).padStart(2,"0")}h${m}`; };
+const temFolga = () => CONFIG.diaFechado>=0 && CONFIG.diaFechado<=6;
+const viraNoite = () => toMin(CONFIG.fecha) <= toMin(CONFIG.abre);   // fecha depois da meia-noite
 function syncInfo(){
   const ab=hh(CONFIG.abre), fe=hh(CONFIG.fecha), fd=DIAS_PL[CONFIG.diaFechado];
+  if(!temFolga()){
+    const set=(k,t)=>document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>el.textContent=t);
+    set("horario-curto",`Delivery ${ab} às ${fe} · todos os dias`);
+    set("horario-longo",`Aberto todos os dias · Delivery das ${ab} às ${fe}`);
+    set("horario-termos",`das ${ab} às ${fe}, todos os dias`);
+    set("bloqueio-termos","");
+  }
   const tels=[CONFIG.whatsappPedidos,CONFIG.whatsappReserva].filter((v,i,a)=>v&&a.indexOf(v)===i).map(fmtTel).join(" · ");
   const set=(k,t)=>document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>el.textContent=t);
-  set("horario-curto",`Delivery ${ab} às ${fe} · fechado ${fd}`);
-  set("horario-longo",`Aberto todos os dias, exceto ${fd} · Delivery das ${ab} às ${fe}`);
-  set("horario-termos",`das ${ab} às ${fe}, todos os dias exceto ${fd}`);
-  set("bloqueio-termos",`No dia em que a loja não abre (${DIAS[CONFIG.diaFechado]}), o envio de pedidos fica bloqueado.`);
+  if(temFolga()){
+    set("horario-curto",`Delivery ${ab} às ${fe} · fechado ${fd}`);
+    set("horario-longo",`Aberto todos os dias, exceto ${fd} · Delivery das ${ab} às ${fe}`);
+    set("horario-termos",`das ${ab} às ${fe}, todos os dias exceto ${fd}`);
+    set("bloqueio-termos",`No dia em que a loja não abre (${DIAS[CONFIG.diaFechado]}), o envio de pedidos fica bloqueado.`);
+  }
   set("taxaVR", brl(CONFIG.taxaVR)); $("#vrSmall").textContent="+ "+brl(CONFIG.taxaVR); $("#vrTaxa").textContent=brl(CONFIG.taxaVR);
   set("taxas", CONFIG.regioes.map(r=>`${r.nome} ${r.taxa?brl(r.taxa):"grátis"}`).join("; "));
   set("tels",tels); set("tel-main",fmtTel(CONFIG.whatsappPedidos));
@@ -724,6 +736,7 @@ function syncInfo(){
 const toMin = s => { const [h,m]=s.split(":").map(Number); return h*60+m; };
 function isOpen(){
   const {wd,min} = nowLocal(), a=toMin(CONFIG.abre), f=toMin(CONFIG.fecha);
+  if (!viraNoite()) return min >= a && min < f && wd !== CONFIG.diaFechado;
   if (min >= a) return wd !== CONFIG.diaFechado;
   if (min < f) return ((wd+6)%7) !== CONFIG.diaFechado;   // madrugada conta como o dia anterior
   return false;
@@ -742,12 +755,15 @@ function parseDias(t){
 }
 function closedMsg(){
   const {wd,min}=nowLocal();
-  if (wd===CONFIG.diaFechado && min>=toMin(CONFIG.fecha)) return `Hoje (${DIAS[CONFIG.diaFechado]}) não abrimos — voltamos amanhã às ${hh(CONFIG.abre)}`;
+  if (diaFolga() && wd===CONFIG.diaFechado) return `Hoje (${DIAS[CONFIG.diaFechado]}) não abrimos — voltamos amanhã às ${hh(CONFIG.abre)}`;
+  if (!viraNoite() && min >= toMin(CONFIG.fecha)) return `Abrimos amanhã às ${hh(CONFIG.abre)}`;
   return `Abrimos hoje às ${hh(CONFIG.abre)}`;
 }
 /* Dia em que a loja não abre: do fim do expediente anterior (ex.: terça 00h30) até as 5h do dia seguinte */
 function diaFolga(){
+  if(!temFolga()) return false;
   const {wd,min}=nowLocal(), D=CONFIG.diaFechado;
+  if(!viraNoite()) return wd===D;
   return (wd===D && min>=toMin(CONFIG.fecha)) || (wd===(D+1)%7 && min<300);
 }
 function diaFechadoAgora(){ return diaFolga() || fechadoPainel(); }
@@ -944,6 +960,7 @@ if(cust && cust.Nome) $("#fLembrar").checked=true;
 ["Nome","Tel","Rua","Num","Bairro","Ref"].forEach(k=>{ if(cust[k]) $("#f"+k).value=cust[k]; });
 if(cust.tipo) tipo=cust.tipo;
 if(cust.regiao!=null && CONFIG.regioes[cust.regiao]) regiao=+cust.regiao;
+if(cust.regiaoNome){ const k=CONFIG.regioes.findIndex(r=>r.nome===cust.regiaoNome); regiao=k>=0?k:null; }
 renderRegioes();
 function seg(el,cb){ el.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); cb(b.dataset.v); }); }
 seg($("#segTipo"),v=>{ tipo=v; syncTipo(); updSub(); });
@@ -1061,7 +1078,7 @@ function validate(){
     return false;
   }
   if(tipo==="entrega" && !telFmt($("#fTel").value)){ $("#fTel").classList.add("err"); $("#fTel").focus(); toast("Confira o telefone, ex.: (75) 99999-9999"); return false; }
-  if($("#fLembrar").checked){ const c={tipo,regiao}; ["Nome","Tel","Rua","Num","Bairro","Ref"].forEach(k=>c[k]=$("#f"+k).value.trim()); store.set("cliente",c); }
+  if($("#fLembrar").checked){ const c={tipo,regiao,regiaoNome:CONFIG.regioes[regiao]?CONFIG.regioes[regiao].nome:""}; ["Nome","Tel","Rua","Num","Bairro","Ref"].forEach(k=>c[k]=$("#f"+k).value.trim()); store.set("cliente",c); }
   else { try{ localStorage.removeItem("pjuca_cliente"); }catch(e){} }
   return true;
 }
@@ -1239,6 +1256,7 @@ async function loadCardapio(){
         if(GROUPS[g]) GROUPS[g].opts=ok;
       });
     }
+    aplicaLoja(d.loja);
     const f=d.fechado; fechadoAte = f && +f.restante>0 ? Date.now()+Math.min(+f.restante,36*3600e3) : 0;
     fechadoMotivo = f && typeof f.motivo==="string" ? f.motivo.slice(0,80) : "";
     const rows=d.linhas.map(r=>Array.isArray(r)?r.map((v,i)=>i===3?String(v).replace(".",","):String(v==null?"":v)):[]);
@@ -1246,6 +1264,29 @@ async function loadCardapio(){
     renderStatus();
   }catch(e){ console.warn("Painel indisponível, lendo a planilha.", e); await loadSheet(); }
 }
+function aplicaLoja(L){
+  if(!L || typeof L!=="object") return;
+  const hora=/^([01]\d|2[0-3]):[0-5]\d$/;
+  if(!hora.test(L.abre) || !hora.test(L.fecha) || L.abre===L.fecha) return;
+  const dia=Number(L.diaFechado); if(!Number.isInteger(dia) || dia<-1 || dia>6) return;
+  if(!Array.isArray(L.regioes) || !L.regioes.length || L.regioes.length>12) return;
+  const regs=L.regioes.filter(r=>r && typeof r.nome==="string" && r.nome.trim() && isFinite(+r.taxa) && +r.taxa>=0 && +r.taxa<=50).map(r=>({nome:r.nome.trim().slice(0,30), taxa:Math.round(+r.taxa*100)/100}));
+  if(!regs.length) return;
+  const vr=+L.taxaVR; if(!isFinite(vr) || vr<0 || vr>20) return;
+  const atual = regiao!=null && CONFIG.regioes[regiao] ? CONFIG.regioes[regiao].nome : (cust && cust.regiaoNome) || "";
+  Object.assign(CONFIG,{abre:L.abre, fecha:L.fecha, diaFechado:dia, regioes:regs, taxaVR:vr});
+  const k=regs.findIndex(r=>r.nome===atual); regiao = k>=0 ? k : null;
+  renderRegioes(); syncInfo(); renderStatus(); if(typeof updSub==="function") updSub();
+}
+/* Link direto para um item: /#i=categoria--item (usado pelo painel em "Ver no site") */
+function abrirDoLink(){
+  const m=location.hash.match(/^#i=([a-z0-9-]{1,140})$/); if(!m) return;
+  const id=decodeURIComponent(m[1]), it=ITEMS[id]; if(!it) return;
+  const el=document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+  if(el){ el.scrollIntoView({block:"center"}); el.classList.add("pisca"); setTimeout(()=>el.classList.remove("pisca"),2400); }
+  if(!it.off && hojeTem(it)) setTimeout(()=>openItem(id),350);
+}
+addEventListener("hashchange",abrirDoLink);
 async function loadSheet(){
   if(!CONFIG.planilhaCSV) return;
   try{
@@ -1288,7 +1329,7 @@ function aplicaTabela(h, rows){
 }
 
 syncInfo(); renderStatus(); setInterval(renderStatus,60000);
-render(); renderBar(); loadCardapio();
+render(); renderBar(); loadCardapio().then(abrirDoLink);
 </script>
 </body>
 </html>
