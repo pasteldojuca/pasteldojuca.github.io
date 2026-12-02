@@ -152,6 +152,7 @@ const apagaCookie = `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=S
 
 /* ---------- Cardápio público (para o site) ---------- */
 export async function cardapioPublico(req, env, ctx) {
+  if (req.method !== "GET" && req.method !== "HEAD") return json({ erro: "método" }, 405);
   if (!env.DB) return json({ erro: "indisponível" }, 503);
   const cache = caches.default, chave = new Request(new URL("/api/cardapio?v=1", req.url).toString());
   const hit = await cache.match(chave);
@@ -346,6 +347,7 @@ async function emSegundoPlano(env, fn) {
 /* ---------- Aviso do script da planilha (alguém editou a planilha) ---------- */
 export async function avisoPlanilha(req, env, ctx) {
   if (req.method !== "POST") return json({ erro: "método" }, 405);
+  if (env.LIMITE) { try { const { success } = await env.LIMITE.limit({ key: "aviso:" + ipDe(req) }); if (!success) return json({ erro: "muitas chamadas" }, 429); } catch {} }
   const corpo = await req.text(); if (corpo.length > 2000) return json({ erro: "grande" }, 413);
   let d; try { d = JSON.parse(corpo); } catch { return json({ erro: "json" }, 400); }
   const a = await ajustes(env, "apps_segredo");
@@ -368,6 +370,8 @@ const PAINEL = "${origem}";
 const ABA = "Cardápio", ABA_AD = "Adicionais";
 
 function slug_(s) { return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+// texto que começa com = + - @ vira texto puro (não é executado como fórmula)
+function txt_(s) { s = String(s == null ? "" : s); return /^[=+@-]/.test(s) ? "'" + s : s; }
 function saida_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function doPost(e) {
@@ -404,7 +408,7 @@ function gravar_(antiga, linha) {
     if (!ultima) ultima = 1;
     aba.insertRowAfter(ultima); r = ultima + 1;
   }
-  const v = { categoria: linha.categoria, item: linha.item, descricao: linha.descricao || "", preco: Number(linha.preco), disponivel: linha.disponivel || "SIM", pergunta: linha.pergunta || "" };
+  const v = { categoria: txt_(linha.categoria), item: txt_(linha.item), descricao: txt_(linha.descricao || ""), preco: Number(linha.preco), disponivel: txt_(linha.disponivel || "SIM"), pergunta: txt_(linha.pergunta || "") };
   Object.keys(v).forEach(function (n) { const c = col(n); if (c >= 0) aba.getRange(r, c + 1).setValue(v[n]); });
 }
 
@@ -431,7 +435,7 @@ function adicionais_(linhas) {
   const ultima = ad.getLastRow();
   if (ultima > 1) ad.getRange(2, 1, ultima - 1, 4).clearContent();
   if (linhas.length) {
-    ad.getRange(2, 1, linhas.length, 4).setValues(linhas);
+    ad.getRange(2, 1, linhas.length, 4).setValues(linhas.map(function (r) { return [txt_(r[0]), txt_(r[1]), Number(r[2]), txt_(r[3])]; }));
     ad.getRange(2, 3, linhas.length, 1).setNumberFormat('"R$" #,##0.00');
     ad.getRange(2, 1, linhas.length, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["Pastel", "Lanche"], true).build());
     ad.getRange(2, 4, linhas.length, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(["SIM", "ESGOTADO"], true).build());
@@ -590,7 +594,7 @@ export async function painel(req, env, ctx) {
       if (b.id != null) {
         const id = Number(b.id); if (!Number.isInteger(id)) return json({ erro: "id" }, 400);
         const ex = await pegaItem(env, id);
-        if (!ex) return json({ erro: "Item não encontrado. Atualize a página." }, 404);
+        if (!ex || slug(ex.categoria) === "config") return json({ erro: "Item não encontrado. Atualize a página." }, 404);
         if (ex.chave !== chave && await env.DB.prepare("SELECT 1 FROM itens WHERE chave = ?").bind(chave).first()) return json({ erro: "Já existe um item com esse nome nessa categoria." }, 409);
         let ordem = ex.ordem;
         if (slug(ex.categoria) !== slug(l.categoria)) { const m = await env.DB.prepare("SELECT MAX(ordem) m FROM itens WHERE lower(categoria) = lower(?)").bind(l.categoria).first(); ordem = m && m.m != null ? m.m + 1 : 100000; }
@@ -643,6 +647,7 @@ export async function painel(req, env, ctx) {
     }
     case "itens/ordem": {
       const cat = limpa(b.categoria, 40), ids = Array.isArray(b.ids) ? b.ids.map(Number) : [];
+      if (slug(cat) === "config") return json({ erro: "dados" }, 400);
       if (!cat || !ids.length || ids.length > 300 || !ids.every(Number.isInteger)) return json({ erro: "dados" }, 400);
       const r = await env.DB.prepare("SELECT id, ordem FROM itens WHERE lower(categoria) = lower(?)").bind(cat).all();
       const atuais = new Map(r.results.map(x => [x.id, x.ordem]));
@@ -723,7 +728,7 @@ export async function painel(req, env, ctx) {
       if (!h || !h.dados) return json({ erro: "Essa mudança não pode ser desfeita." }, 400);
       if (h.desfeito) return json({ erro: "Essa mudança já foi desfeita." }, 409);
       if (agora - h.quando > 7 * DIA) return json({ erro: "Só dá para desfazer mudanças dos últimos 7 dias." }, 400);
-      const d = JSON.parse(h.dados);
+      let d; try { d = JSON.parse(h.dados); } catch { return json({ erro: "Essa mudança não pode ser desfeita." }, 400); }
       try {
         if (d.tipo === "item") {
           if (d.novo) { const ex = await pegaItem(env, d.id); if (ex) { await env.DB.prepare("DELETE FROM itens WHERE id = ?").bind(d.id).run(); plano(() => enviarItem(env, linhaDe(ex), null)); } }

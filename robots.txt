@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /painel
+Disallow: /api/
+Disallow: /e/
 
 Sitemap: https://pasteldojuca.com.br/sitemap.xml

@@ -12,7 +12,7 @@ const SEC = {
   "Referrer-Policy": "same-origin",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 };
-const HOSTS = /(^|\.)pasteldojuca\.com\.br$|\.workers\.dev$|^localhost$|^127\.0\.0\.1$/;
+const HOSTS = /(^|\.)pasteldojuca\.com\.br$|^localhost$|^127\.0\.0\.1$/;   // só o próprio site (um *.workers.dev qualquer não passa)
 const TTL = 24 * 3600;             // 24 horas
 const MAX = 900;                   // tamanho máximo da mensagem
 const ID_RE = /^[A-Za-z0-9]{10}$/;

@@ -1,0 +1,10 @@
+# Pastello & Cia — O Pastel do Juca
+
+> Pastelaria e lanchonete em Caldas do Jorro, Tucano (BA). Cardápio digital com pedido direto pelo WhatsApp, para entrega ou retirada.
+
+- Site e cardápio: https://pasteldojuca.com.br/
+- O que vende: pastéis salgados e doces, coxinhas, salgados, batata frita, churros, hambúrgueres (tradicionais, de frango, artesanais e de filé mignon) e bebidas.
+- Como pedir: escolha os itens no site, preencha nome, endereço e forma de pagamento (Pix, cartão, dinheiro ou VR) e envie o pedido pelo WhatsApp da loja. A loja confirma o pedido pela conversa.
+- Entrega: Caldas do Jorro, Jorrinho e Tucano, com taxa por região. Também dá para retirar no local.
+- Horário: o horário de funcionamento e o dia de folga aparecem no topo do site e podem mudar; consulte o site para a informação atual.
+- Alguns sabores são vendidos só no fim de semana; o site mostra essa etiqueta em cada item.
