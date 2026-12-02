@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-PEApfP3rb3w+KV+3ADj6bvC9Ypmes6qMINHm25HY3hw='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-xrj29MRyrq/PpHAxpMEP1h7Hn5XytYEJLyREOib4UFw='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -343,8 +343,8 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
         <div class="field"><label>Região de entrega <i class="rq">*</i></label>
           <div class="seg three reg" id="segReg"></div>
         </div>
-        <div class="field loc"><label>Localização <i class="rq">*</i></label>
-        <button type="button" class="gps" id="gpsBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg><span><span id="gpsTxt">Enviar minha localização (GPS)</span><small id="gpsSub">Obrigatória para entrega · vai para o entregador</small></span></button>
+        <div class="field loc"><label>Localização <span style="font-weight:500;color:var(--muted)">(opcional)</span></label>
+        <button type="button" class="gps" id="gpsBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg><span><span id="gpsTxt">Enviar minha localização (GPS)</span><small id="gpsSub">Opcional · ajuda o entregador a achar você</small></span></button>
           <div class="gpshelp hidden" id="gpsHelp" role="note" aria-live="polite"></div>
         </div>
         <div class="field row">
@@ -388,12 +388,12 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
     <p>Este site é o cardápio digital da Pastello &amp; Cia — O Pastel do Juca. Ele serve para você montar seu pedido e enviá-lo pelo WhatsApp.</p>
 
     <h4>Quais dados usamos</h4>
-    <p>Para montar o pedido, pedimos seu nome, telefone e endereço de entrega, forma de pagamento e observações. Nas entregas, a localização do aparelho é obrigatória: ao tocar em "Enviar minha localização", o navegador pede sua permissão antes de incluir a coordenada do GPS no pedido. Não pedimos CPF, e-mail, senha nem dados de cartão.</p>
+    <p>Para montar o pedido, pedimos seu nome, telefone e endereço de entrega, forma de pagamento e observações. Nas entregas, você pode enviar a localização do aparelho, se quiser: ao tocar em "Enviar minha localização", o navegador pede sua permissão antes de incluir a coordenada do GPS no pedido. Não pedimos CPF, e-mail, senha nem dados de cartão.</p>
 
     <h4>Onde seus dados ficam</h4>
     <ul>
       <li><strong>No seu aparelho:</strong> o carrinho fica salvo no navegador do seu celular ou computador. Seu nome e endereço só ficam salvos se você marcar "Lembrar meu nome e endereço neste aparelho", para agilizar o próximo pedido. Esses dados não são enviados a nenhum servidor nosso.</li>
-      <li><strong>Link do entregador (só em entregas):</strong> para a loja repassar a entrega sem copiar o pedido inteiro, guardamos no servidor do site (Cloudflare) apenas seu nome, telefone, endereço, localização e forma de pagamento, acessíveis só por um link com código aleatório. Esses dados são apagados automaticamente em até 24 horas. Os itens do pedido não são guardados.</li>
+      <li><strong>Link do entregador (só em entregas):</strong> para a loja repassar a entrega sem copiar o pedido inteiro, guardamos no servidor do site (Cloudflare) apenas seu nome, telefone, endereço, localização (se enviada) e forma de pagamento, acessíveis só por um link com código aleatório. Esses dados são apagados automaticamente em até 24 horas. Os itens do pedido não são guardados.</li>
       <li><strong>No WhatsApp da loja:</strong> ao tocar em "Enviar no WhatsApp", a mensagem com o pedido é enviada por você para a loja. Ela fica no histórico da conversa, como qualquer outra mensagem, e segue as regras de privacidade do próprio WhatsApp.</li>
     </ul>
 
@@ -974,7 +974,7 @@ function syncTipo(){
 }
 syncTipo();
 
-/* ----- Localização do aparelho (GPS) — obrigatória para entrega ----- */
+/* ----- Localização do aparelho (GPS) — opcional na entrega ----- */
 let geo=null;
 function locURL(){ return geo ? `https://maps.google.com/?q=${geo.lat},${geo.lng}` : ""; }
 function setGps(state,txt,sub){
@@ -995,7 +995,7 @@ function ajudaGps(tipoErro){
   } else {
     h+=`<p>Ligue a <b>localização (GPS)</b> do celular, vá para um lugar aberto ou perto da janela e toque de novo no botão.</p>`;
   }
-  h+=`<p>Prefere não usar a localização? Escolha <b>Retirar no local</b>, ou <a class="wa-help" href="https://wa.me/${CONFIG.whatsappPedidos}?text=${encodeURIComponent("Olá! Quero fazer um pedido para entrega, mas não consegui enviar minha localização pelo cardápio.")}" target="_blank" rel="noopener">fale com a loja pelo WhatsApp</a>.</p>`;
+  h+=`<p>A localização é <b>opcional</b>: se não conseguir, siga com o pedido normalmente. O endereço digitado já basta.</p>`;
   const el=$("#gpsHelp"); el.innerHTML=h; el.classList.remove("hidden");
 }
 $("#gpsBtn").onclick=()=>{
@@ -1072,11 +1072,6 @@ function validate(){
   ["Nome","Tel","Rua","Num","Bairro"].forEach(k=>$("#f"+k).classList.remove("err"));
   req.forEach(k=>{ const el=$("#f"+k); if(!el.value.trim()){ el.classList.add("err"); ok=false; first=first||el; } });
   if(!ok){ first.focus(); toast("Preencha os campos obrigatórios"); return false; }
-  if(tipo==="entrega" && !locURL()){
-    const b=$("#gpsBtn"); b.classList.add("err"); b.scrollIntoView({block:"center",behavior:"smooth"});
-    b.focus({preventScroll:true}); toast("Toque em \"Enviar minha localização\" para pedir a entrega");
-    return false;
-  }
   if(tipo==="entrega" && !telFmt($("#fTel").value)){ $("#fTel").classList.add("err"); $("#fTel").focus(); toast("Confira o telefone, ex.: (75) 99999-9999"); return false; }
   if($("#fLembrar").checked){ const c={tipo,regiao,regiaoNome:CONFIG.regioes[regiao]?CONFIG.regioes[regiao].nome:""}; ["Nome","Tel","Rua","Num","Bairro","Ref"].forEach(k=>c[k]=$("#f"+k).value.trim()); store.set("cliente",c); }
   else { try{ localStorage.removeItem("pjuca_cliente"); }catch(e){} }
@@ -1110,6 +1105,7 @@ function buildMsg(){
     if(v("Bairro")) m+=`${v("Bairro")}\n`;
     if(v("Ref")) m+=`Ref.: ${v("Ref")}\n`;
     if(geo) m+=`📍 Localização (GPS, ~${geo.acc} m):\nhttps://maps.google.com/?q=${geo.lat},${geo.lng}\n`;
+    else m+=`📍 Localização: não enviada (usar o endereço)\n`;
     m+=`\n`;
   }
   m+=`*Pagamento:* ${pag==="Cartão" && cartao ? "Cartão de "+cartao : pag==="VR" ? "VR (vale-refeição)" : pag}`;
@@ -1181,7 +1177,7 @@ function syncAlt(){
 $("#openLegal").onclick=()=>{ $("#legalSheet .sh-body").scrollTop=0; show($("#legalSheet")); };
 $("#wipeData").onclick=()=>{
   try{ Object.keys(localStorage).filter(k=>k.startsWith("pjuca_")).forEach(k=>localStorage.removeItem(k)); }catch(e){}
-  geo=null; setGps("","Enviar minha localização (GPS)","Obrigatória para entrega · vai para o entregador"); $("#gpsHelp").classList.add("hidden"); regiao=null; renderRegioes(); cart=[]; ["Nome","Rua","Num","Bairro","Ref","Troco","Obs"].forEach(k=>$("#f"+k).value=""); $("#fLembrar").checked=false;
+  geo=null; setGps("","Enviar minha localização (GPS)","Opcional · ajuda o entregador a achar você"); $("#gpsHelp").classList.add("hidden"); regiao=null; renderRegioes(); cart=[]; ["Nome","Rua","Num","Bairro","Ref","Troco","Obs"].forEach(k=>$("#f"+k).value=""); $("#fLembrar").checked=false;
   tipo="entrega"; syncTipo(); renderBar(); render($("#q").value);
   toast("Dados apagados deste aparelho");
 };
