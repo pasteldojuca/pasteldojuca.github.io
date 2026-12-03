@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-PEApfP3rb3w+KV+3ADj6bvC9Ypmes6qMINHm25HY3hw='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-sizskiSPIyd4P0bFZGD7EB1r92vGEZwB01R22u1O9BU='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -79,7 +79,9 @@ header.hero{position:relative;text-align:center;padding:0 0 18px;padding-top:env
 section.cat{padding-top:26px;scroll-margin-top:118px}
 .cat h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:30px;letter-spacing:.02em;text-transform:uppercase;color:var(--cream);text-shadow:2px 2px 0 var(--orange);line-height:1}
 .cat h2 small{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:700;font-size:14px;color:var(--yellow);text-shadow:none;margin-left:8px;letter-spacing:.06em}
-.cat .note{color:var(--muted);font-size:13px;margin-top:6px}
+.cat .note{display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;border-radius:10px;background:rgba(246,178,26,.10);border:1px solid rgba(246,178,26,.28);color:var(--text,#f4efe6);font-size:14px;font-weight:600}
+.cat .note svg{width:18px;height:18px;flex:none;color:var(--yellow)}
+.itnote{margin-top:6px;font-size:13.5px;font-weight:600;color:var(--yellow)}
 .items{margin-top:12px;display:grid;gap:8px}
 .item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 12px 12px 14px;transition:border-color .15s,transform .1s}
 .item:hover{border-color:#3b3b3b}
@@ -305,7 +307,7 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
 <!-- Item sheet -->
 <div class="sheet" id="itemSheet" role="dialog" aria-modal="true" aria-labelledby="itTitle">
   <div class="sh-head">
-    <h3><span id="itTitle"></span><p id="itDesc"></p></h3>
+    <h3><span id="itTitle"></span><p id="itDesc"></p><p id="itNote" class="itnote hidden"></p></h3>
     <button class="x" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="sh-body" id="itBody"></div>
@@ -524,7 +526,7 @@ const MENU = [
   ["Portuguesa",18,"Presunto, queijo, milho, ervilha e azeitona"],["Pastello",18,"Carne de carneiro e queijo"],
   ["Pepperoni",18,"Pepperoni e queijo"],["Strogonoff",18,"Strogonoff de frango e queijo"],["Camarão",24],["Costela c/ Cream Cheese",20]
  ]},
- {id:"doces", t:"Pastéis Doces", tag:"Pastel doce", g:"pastel", note:"Todos os pastéis doces são produzidos em pastéis com queijo.", items:[
+ {id:"doces", t:"Pastéis Doces", tag:"Pastel doce", g:"pastel", note:"Todos os pastéis doces vão com queijo.", cardNote:"com queijo", items:[
   ["Romeu & Julieta",16],["Mineirinho",18,"Doce de leite"],["Brigadeiro",18],["Prestígio",18],["Laka",20],["Laka Oreo",20],
   ["Kit Kat",20],["Leite Ninho",18],["Nutella",22],["Nutella com Morango",22]
  ]},
@@ -793,13 +795,14 @@ function render(filter=""){
   CATS.forEach(c=>{
     const list = q ? c.items.filter(i=>norm(i.n+" "+i.d+" "+c.t).includes(q)) : c.items;
     if(!list.length) return; any=true;
-    html += `<section class="cat" id="cat-${c.id}"><div class="cat-h"><h2>${esc(c.t)}${c.sub?`<small>${esc(c.sub)}</small>`:""}</h2><div class="arrs"><button class="arr" data-d="-1" aria-label="Itens anteriores de ${esc(c.t)}" disabled>${ICON_ARR}</button><button class="arr" data-d="1" aria-label="Próximos itens de ${esc(c.t)}">${ICON_ARR}</button></div></div>${c.note?`<p class="note">${esc(c.note)}</p>`:""}<div class="items">`;
+    html += `<section class="cat" id="cat-${c.id}"><div class="cat-h"><h2>${esc(c.t)}${c.sub?`<small>${esc(c.sub)}</small>`:""}</h2><div class="arrs"><button class="arr" data-d="-1" aria-label="Itens anteriores de ${esc(c.t)}" disabled>${ICON_ARR}</button><button class="arr" data-d="1" aria-label="Próximos itens de ${esc(c.t)}">${ICON_ARR}</button></div></div>${c.note?`<p class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>${esc(c.note)}</p>`:""}<div class="items">`;
     list.forEach(i=>{
       const n = cart.filter(l=>l.id===i.id).reduce((s,l)=>s+l.q,0);
+      const dsc = [i.d, i.cat && i.cat.cardNote].filter(Boolean).join(" · ");
       const fora = !i.off && !hojeTem(i);
       html += (i.off || fora)
-        ? `<button class="item off${fora?" dia":""}" data-id="${i.id}" aria-disabled="true"><div class="t"><div class="n">${esc(i.n)}</div>${i.d?`<div class="d">${esc(i.d)}</div>`:""}<div class="p">${brl(i.p)}</div></div><span class="add">${fora?"Só "+esc(diasTxt(i.dias)):"Esgotado"}</span></button>`
-        : `<button class="item" data-id="${i.id}"><div class="t"><div class="n">${esc(i.n)}</div>${i.d?`<div class="d">${esc(i.d)}</div>`:""}${i.dias&&i.dias.length?`<div class="sd">Só ${esc(diasTxt(i.dias))}</div>`:""}<div class="p">${brl(i.p)}</div></div><span class="add" aria-hidden="true">${ICON_PLUS}${n?`<b>${n}</b>`:""}</span></button>`;
+        ? `<button class="item off${fora?" dia":""}" data-id="${i.id}" aria-disabled="true"><div class="t"><div class="n">${esc(i.n)}</div>${dsc?`<div class="d">${esc(dsc)}</div>`:""}<div class="p">${brl(i.p)}</div></div><span class="add">${fora?"Só "+esc(diasTxt(i.dias)):"Esgotado"}</span></button>`
+        : `<button class="item" data-id="${i.id}"><div class="t"><div class="n">${esc(i.n)}</div>${dsc?`<div class="d">${esc(dsc)}</div>`:""}${i.dias&&i.dias.length?`<div class="sd">Só ${esc(diasTxt(i.dias))}</div>`:""}<div class="p">${brl(i.p)}</div></div><span class="add" aria-hidden="true">${ICON_PLUS}${n?`<b>${n}</b>`:""}</span></button>`;
     });
     html += `</div></section>`;
   });
@@ -864,6 +867,7 @@ function openItem(id, idx=null){
   const it=ITEMS[id]; cur=it; editIdx=idx; const line = idx!=null ? cart[idx] : null; curQ = line ? line.q : 1;
   $("#itTitle").textContent = lineName(it);
   $("#itDesc").textContent = [it.d, brl(it.p)].filter(Boolean).join(" · ");
+  const nota = it.cat && it.cat.note; $("#itNote").textContent = nota || ""; $("#itNote").classList.toggle("hidden", !nota);
   let h="";
   const g = groupOf(it);
   if(g){
@@ -1316,7 +1320,7 @@ function aplicaTabela(h, rows){
       const p=money(r[pi]||"");
       if(!cn||!nm||!isFinite(p)||p<0||p>1000||cn.length>40||nm.length>80) return;
       let c=map[slug(cn)];
-      if(!c){ const b=base[slug(cn)]||{}; c={t:cn, sub:b.sub, note:b.note, tag:b.tag||null, g:b.g, items:[]}; map[slug(cn)]=c; cats.push(c); }
+      if(!c){ const b=base[slug(cn)]||{}; c={t:cn, sub:b.sub, note:b.note, cardNote:b.cardNote, tag:b.tag||null, g:b.g, items:[]}; map[slug(cn)]=c; cats.push(c); }
       const disp = ai<0 ? "" : slug(r[ai]||"");
       const old = (b=>b && b.items.find(x=>slug(x.n)===slug(nm)))(base[slug(cn)]);
       c.items.push({n:nm, p:Math.round(p*100)/100, d:di<0?"":(r[di]||"").trim().slice(0,250), ask:qi<0?"":(r[qi]||"").trim().slice(0,60), g: old?old.g:null, off:["nao","n","esgotado","0","false","indisponivel"].includes(disp), dias: ai<0 ? (old?old.dias:null) : parseDias(r[ai]||"")});
