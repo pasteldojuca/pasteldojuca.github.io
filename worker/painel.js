@@ -155,8 +155,10 @@ export async function cardapioPublico(req, env, ctx) {
   if (req.method !== "GET" && req.method !== "HEAD") return json({ erro: "método" }, 405);
   if (!env.DB) return json({ erro: "indisponível" }, 503);
   const cache = caches.default, chave = new Request(new URL("/api/cardapio?v=1", req.url).toString());
+  // o navegador sempre confere (max-age=0); a borda guarda 15 s e é limpa quando o painel muda algo
+  const paraNavegador = r => { const n = new Response(r.body, r); n.headers.set("Cache-Control", "no-cache"); return n; };
   const hit = await cache.match(chave);
-  if (hit) return hit;
+  if (hit) return paraNavegador(hit);
   const agora = Date.now();
   const [it, ad, aj] = await env.DB.batch([
     env.DB.prepare("SELECT categoria, item, descricao, preco, CASE WHEN esgotado_ate > ? THEN 'ESGOTADO' ELSE disponivel END disponivel, pergunta FROM itens ORDER BY ordem, id").bind(agora),
@@ -177,7 +179,7 @@ export async function cardapioPublico(req, env, ctx) {
   };
   const res = new Response(JSON.stringify(corpo), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=15", ...SEC } });
   if (ctx) ctx.waitUntil(cache.put(chave, res.clone()));
-  return res;
+  return paraNavegador(res);
 }
 async function limparCacheCardapio(req) { try { await caches.default.delete(new Request(new URL("/api/cardapio?v=1", req.url).toString())); } catch {} }
 

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-sizskiSPIyd4P0bFZGD7EB1r92vGEZwB01R22u1O9BU='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-BbVbQ2vq6wADYm4+dY7WDH7H37P/lpIutY2/Qslq9Kw='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -215,6 +215,7 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
 .flink{color:var(--yellow);text-decoration:underline;text-underline-offset:3px;font-weight:600;font-size:13px;padding:13px 10px;min-height:44px}
 .toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-20px);background:var(--text);color:#111;font-weight:700;padding:10px 16px;border-radius:99px;z-index:60;opacity:0;transition:.2s;pointer-events:none;font-size:14px}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.longo{border-radius:14px;width:max-content;max-width:min(92vw,420px);text-align:center;line-height:1.35;padding:12px 16px}
 @media (max-height:500px) and (orientation:landscape){
   .sheet,.sheet.show{max-height:100vh;max-height:100dvh;bottom:0!important;border-radius:0!important}
   .sh-head{padding:10px 18px 6px}
@@ -327,6 +328,7 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
     <!-- step 1 -->
     <div id="step1">
       <div id="closedDay" class="alert hidden" role="status"></div>
+      <div id="avisoCarrinho" class="alert hidden" role="status"></div>
       <div id="lines"></div>
       <div class="tot"><span>Subtotal</span><span id="sub1"></span></div>
       <div class="tot"><span>Taxa de entrega</span><span id="fee1"></span></div>
@@ -694,11 +696,13 @@ function sanitizeCart(list){
     }
     if(g && g.type==="text" && typeof l.txt==="string" && l.txt.trim()){ txt=l.txt.trim().slice(0,60); ex.push(txt); }
     const obs = typeof l.obs==="string" ? l.obs.trim().slice(0,200) : "";
-    out.push({key:it.id+"|"+ex.join(",")+"|"+obs, id:it.id, ex, add, sel, txt, obs, q:Math.min(q,MAXQ)});
+    const pu = (typeof l.pu==="number" && isFinite(l.pu)) ? l.pu : Math.round((it.p+add)*100)/100;
+    out.push({key:it.id+"|"+ex.join(",")+"|"+obs, id:it.id, ex, add, sel, txt, obs, q:Math.min(q,MAXQ), pu});
   });
   return out;
 }
-let cart = sanitizeCart(store.get("cart",[]));
+let cartSalvo = store.get("cart",[]);
+let cart = sanitizeCart(cartSalvo);
 
 /* ----- Horário ----- */
 function nowLocal(){
@@ -904,7 +908,8 @@ $("#itPlus").onclick=()=>{ if(curQ<MAXQ){ curQ++; updItem(); } else toast(`Máxi
 $("#itAdd").onclick=()=>{
   const {ex,add,sel,txt}=itemSel(); const obs=$("#itObs").value.trim();
   const key=cur.id+"|"+ex.join(",")+"|"+obs;
-  const nl={key,id:cur.id,ex,add,sel,txt,obs,q:curQ};
+  if(!ITEMS[cur.id] || ITEMS[cur.id].off || !hojeTem(ITEMS[cur.id])){ hide(); toast(`${cur.n} acabou de esgotar.`); return; }
+  const nl={key,id:cur.id,ex,add,sel,txt,obs,q:curQ,pu:Math.round((cur.p+add)*100)/100};
   if(editIdx!=null){
     cart.splice(editIdx,1);
     const dup=cart.findIndex(l=>l.key===key);
@@ -921,7 +926,7 @@ $("#itAdd").onclick=()=>{
 const lineName = it => (!it.cat.tag || ["Lanche","Artesanal","Bebida","Batata","Salgado"].includes(it.cat.tag) || it.n.toLowerCase().startsWith(it.cat.tag.toLowerCase())) ? it.n : `${it.cat.tag} ${it.n}`;
 const subtotal = () => cart.reduce((s,l)=>s+(ITEMS[l.id].p+l.add)*l.q,0);
 const count = () => cart.reduce((s,l)=>s+l.q,0);
-function save(){ store.set("cart",cart); renderBar(); render($("#q").value); if(openSheet===$("#cartSheet")) renderLines(); }
+function save(){ cartSalvo=null; esconderAviso(); store.set("cart",cart); renderBar(); render($("#q").value); if(openSheet===$("#cartSheet")) renderLines(); }
 function renderBar(){
   $("#cartCnt").textContent=count(); $("#cartTot").textContent=brl(subtotal());
   $("#cartbar").classList.toggle("show",count()>0);
@@ -1044,8 +1049,8 @@ $("#ckFoot").addEventListener("click",async e=>{
   if(t.id==="go2") goStep(2);
   if(t.id==="back1") goStep(1);
   if(t.id==="back2") goStep(2);
-  if(t.id==="go3"){ if(validate()){ newOrder(); t.disabled=true; await linkEntregador(); t.disabled=false; $("#msgPrev").textContent=buildMsg(); syncAlt(); goStep(3); } }
-  if(t.id==="send"){ e.preventDefault(); askConfirm(t.href); }
+  if(t.id==="go3"){ if(validate()){ t.disabled=true; const ok=await conferirAntesDeEnviar(); if(!ok){ t.disabled=false; return; } newOrder(); await linkEntregador(); t.disabled=false; $("#msgPrev").textContent=buildMsg(); syncAlt(); goStep(3); } }
+  if(t.id==="send"){ e.preventDefault(); if(Date.now()-ultimaAtualizacao>=60000){ const ok=await conferirAntesDeEnviar(); if(!ok) return; } askConfirm(waLink()); }
 });
 $("#step2").addEventListener("submit",e=>e.preventDefault());
 $("#openCart").onclick=()=>{ goStep(1); show($("#cartSheet")); };
@@ -1216,7 +1221,7 @@ if(/(^|\.)pasteldojuca\.(com\.br|github\.io)$|\.workers\.dev$/.test(location.hos
 }
 
 /* ----- Toast ----- */
-let tt; function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("show"); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove("show"),1900); }
+let tt; function toast(t,ms){ const el=$("#toast"); el.textContent=t; el.classList.toggle("longo", t.length>30); el.classList.add("show"); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove("show"),ms||1900); }
 
 /* ----- Sempre abrir no topo (inclusive ao atualizar com F5) ----- */
 try{ if("scrollRestoration" in history) history.scrollRestoration="manual"; }catch(e){}
@@ -1249,7 +1254,7 @@ function fechadoPainel(){ return fechadoAte>Date.now(); }
 async function loadCardapio(){
   try{
     const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),6000);
-    const r = await fetch("/api/cardapio",{signal:ctl.signal}); clearTimeout(t);
+    const r = await fetch("/api/cardapio",{signal:ctl.signal, cache: jaCarregou ? "no-cache" : "default"}); clearTimeout(t);
     if(!r.ok) throw new Error(r.status);
     const d = await r.json();
     if(!d || !Array.isArray(d.linhas) || !d.linhas.length) throw new Error("vazio");
@@ -1326,10 +1331,62 @@ function aplicaTabela(h, rows){
       c.items.push({n:nm, p:Math.round(p*100)/100, d:di<0?"":(r[di]||"").trim().slice(0,250), ask:qi<0?"":(r[qi]||"").trim().slice(0,60), g: old?old.g:null, off:["nao","n","esgotado","0","false","indisponivel"].includes(disp), dias: ai<0 ? (old?old.dias:null) : parseDias(r[ai]||"")});
     });
     if(!cats.length) throw new Error("vazia");
+    const baseCarrinho = cartSalvo || cart; cartSalvo = null;
+    const antes = baseCarrinho.filter(l=>l && typeof l==="object").map(l=>({id:l.id, key:l.key || (l.id+"|"+(Array.isArray(l.ex)?l.ex:[]).join(",")+"|"+(typeof l.obs==="string"?l.obs.trim():"")), n:(ITEMS[l.id]&&ITEMS[l.id].n)||"Um item"}));
     buildMenu(cats); syncInfo();
-    cart = sanitizeCart(cart); store.set("cart",cart);
+    cart = sanitizeCart(baseCarrinho);
+    ultimoResultado = compararCarrinho(antes);
+    ultimaAtualizacao = Date.now(); jaCarregou = true;
+    store.set("cart",cart);
     renderCats(); render($("#q").value); renderBar();
+    if(openSheet===$("#cartSheet") && step===1) renderLines();
   }
+}
+/* ----- Carrinho sempre conferido com o cardápio atual ----- */
+let ultimaAtualizacao = 0, ultimoResultado = null, jaCarregou = false;
+function compararCarrinho(antes){
+  const ids = new Set(cart.map(l=>l.id)), keys = new Set(cart.map(l=>l.key));
+  const saiu = [...new Set(antes.filter(a=>a.id && !ids.has(a.id)).map(a=>a.n))];
+  let mudou = antes.some(a=>a.id && ids.has(a.id) && !keys.has(a.key));    // adicional esgotou
+  cart.forEach(l=>{ const it=ITEMS[l.id]; const agora=Math.round((it.p+l.add)*100)/100;
+    if(Math.abs(agora-l.pu)>0.004){ mudou=true; l.pu=agora; } });
+  if(saiu.length || mudou){
+    const lista = saiu.length===1 ? saiu[0] : saiu.slice(0,-1).join(", ")+" e "+saiu[saiu.length-1];
+    const t = [saiu.length ? `${lista} ${saiu.length>1?"esgotaram e saíram":"esgotou e saiu"} do seu carrinho.` : "",
+               mudou ? "Alguns preços ou adicionais foram atualizados. Confira o total." : ""].filter(Boolean).join(" ");
+    mostrarAviso(t);
+    return {mudou:true};
+  }
+  return {mudou:false};
+}
+function mostrarAviso(t){ const a=$("#avisoCarrinho"); a.textContent=t; a.classList.remove("hidden"); if(openSheet!==$("#cartSheet")) toast(t, 4500); }
+function esconderAviso(){ const a=document.getElementById("avisoCarrinho"); if(a) a.classList.add("hidden"); }
+// busca o cardápio de novo; devolve {mudou} ou null se não conseguiu (sem internet etc.)
+async function atualizarCardapio(limiteMs){
+  ultimoResultado = null;
+  const tarefa = loadCardapio().then(()=>ultimoResultado);
+  return limiteMs ? Promise.race([tarefa, new Promise(r=>setTimeout(()=>r(null),limiteMs))]) : tarefa;
+}
+// antes de revisar e antes de enviar: confere se nada esgotou desde que a página abriu
+async function conferirAntesDeEnviar(){
+  if(Date.now()-ultimaAtualizacao < 30000) return true;
+  const r = await atualizarCardapio(5000);
+  if(bloqueado()) return false;
+  if(!cart.length){ goStep(1); return false; }
+  if(r && r.mudou){ goStep(1); return false; }
+  return true;                       // sem internet para conferir: não trava o pedido
+}
+// cliente voltou para a página depois de um tempo fora, ou deixou aberta: atualiza sozinho
+let foraDesde = 0;
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){ foraDesde=Date.now(); return; }
+  if(foraDesde && Date.now()-foraDesde>=120000) atualizarEmSilencio();
+  foraDesde=0;
+});
+setInterval(()=>{ if(!document.hidden && Date.now()-ultimaAtualizacao>=300000) atualizarEmSilencio(); },60000);
+async function atualizarEmSilencio(){
+  const r = await atualizarCardapio();
+  if(r && r.mudou && openSheet===$("#cartSheet") && step>1) goStep(1);
 }
 
 syncInfo(); renderStatus(); setInterval(renderStatus,60000);
