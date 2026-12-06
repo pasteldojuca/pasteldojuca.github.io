@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-BbVbQ2vq6wADYm4+dY7WDH7H37P/lpIutY2/Qslq9Kw='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-sxJOeDAWFMZOUlJ0c37wqv8ohtZNi8d4zqujZVXMwSQ='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -202,6 +202,12 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
 .cf li strong{color:var(--text)}
 .cf .acts{display:flex;gap:10px}
 .remember{margin-top:16px}
+.field .opt.combo{display:flex;margin:2px 0 0;font-size:15px;color:var(--text);font-weight:600}
+.field .opt.combo input{width:18px;height:18px;padding:0;border:0;background:none}
+.combo small{display:block;color:var(--muted);font-size:12.5px;font-weight:500;margin-top:2px}
+#comboCampos{margin-top:12px}
+#comboCampos label{display:block;margin-bottom:6px}
+#comboResto b{color:var(--yellow)}
 .remember small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .ordid{color:var(--muted);font-size:13px;margin:0 0 8px}
 .credit{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
@@ -366,6 +372,14 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
       </div>
       <div class="field hidden" id="cartaoBox"><label id="lblCartao">Crédito ou débito? <i class="rq">*</i></label>
         <div class="seg" id="segCartao" role="group" aria-labelledby="lblCartao"><button type="button" data-v="crédito">Crédito</button><button type="button" data-v="débito">Débito</button></div>
+      </div>
+      <div class="field hidden" id="comboBox">
+        <label class="opt combo"><input type="checkbox" id="fCombo"><span>Pagar uma parte no Pix<small>Ex.: R$ 16,00 no Pix e o resto em <span id="comboMet">cartão</span></small></span></label>
+        <div id="comboCampos" class="hidden">
+          <label for="fPix">Valor no Pix <i class="rq">*</i></label>
+          <input id="fPix" maxlength="10" inputmode="decimal" autocomplete="off" placeholder="Ex.: 16">
+          <p class="hint" id="comboResto" aria-live="polite"></p>
+        </div>
       </div>
       <div class="field hidden" id="trocoBox"><label for="fTroco">Troco para quanto?</label><input id="fTroco" maxlength="10" inputmode="decimal" autocomplete="off" placeholder="Ex.: 50 (deixe vazio se não precisar)"></div>
       <div class="field"><label for="fObs">Observações do pedido</label><textarea id="fObs" maxlength="300" placeholder="Algo que a gente precisa saber?"></textarea></div>
@@ -964,6 +978,21 @@ $("#lines").addEventListener("click",e=>{
 
 /* ----- Checkout ----- */
 let step=1, tipo="entrega", pag="Pix", cartao="";
+/* Pagamento combinado: uma parte no Pix e o restante na forma escolhida */
+const combinado = () => pag!=="Pix" && $("#fCombo").checked;
+function pixVal(){ if(!combinado()) return 0; const n=money($("#fPix").value.trim()); return isFinite(n)?Math.round(n*100)/100:NaN; }
+function aCobrar(){ const p=pixVal(); return Math.round((total()-(isFinite(p)?p:0))*100)/100; }
+const nomeMet = () => pag==="Cartão" ? (cartao ? "cartão de "+cartao : "cartão") : pag==="VR" ? "VR" : "dinheiro";
+function syncCombo(){
+  $("#comboBox").classList.toggle("hidden", pag==="Pix");
+  $("#comboCampos").classList.toggle("hidden", !combinado());
+  $("#comboMet").textContent = nomeMet();
+  const p=pixVal(), r=$("#comboResto");
+  if(!combinado()) return;
+  if(!$("#fPix").value.trim()){ r.textContent=`Total do pedido: ${brl(total())}. Digite quanto vai no Pix.`; return; }
+  if(!isFinite(p) || p<=0 || p>=total()){ r.textContent=`O valor no Pix precisa ser menor que o total (${brl(total())}).`; return; }
+  r.innerHTML=`Pix: <b>${brl(p)}</b> · Restante em ${esc(nomeMet())}: <b>${brl(aCobrar())}</b>`;
+}
 const cust = store.get("cliente",{});
 if(cust && cust.Nome) $("#fLembrar").checked=true;
 ["Nome","Tel","Rua","Num","Bairro","Ref"].forEach(k=>{ if(cust[k]) $("#f"+k).value=cust[k]; });
@@ -974,9 +1003,11 @@ renderRegioes();
 function seg(el,cb){ el.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); cb(b.dataset.v); }); }
 seg($("#segTipo"),v=>{ tipo=v; syncTipo(); updSub(); });
 seg($("#segReg"),v=>{ regiao=+v; $("#segReg").classList.remove("err"); updSub(); });
-function updSub(){ if(step===2) $("#ckSub").textContent=`Total: ${brl(total())}${feePending()?" + taxa de entrega":""}`; }
+function updSub(){ if(step===2) $("#ckSub").textContent=`Total: ${brl(total())}${feePending()?" + taxa de entrega":""}`; syncCombo(); }
 seg($("#segPag"),v=>{ pag=v; $("#trocoBox").classList.toggle("hidden",v!=="Dinheiro"); $("#cartaoBox").classList.toggle("hidden",v!=="Cartão"); $("#vrHint").classList.toggle("hidden",v!=="VR"); updSub(); renderLines(); });
-seg($("#segCartao"),v=>{ cartao=v; $("#segCartao").classList.remove("err"); });
+$("#fCombo").addEventListener("change",()=>{ syncCombo(); if(combinado()) setTimeout(()=>$("#fPix").focus(),50); });
+$("#fPix").addEventListener("input",()=>{ $("#fPix").classList.remove("err"); syncCombo(); });
+seg($("#segCartao"),v=>{ cartao=v; $("#segCartao").classList.remove("err"); syncCombo(); });
 function syncTipo(){
   $("#segTipo").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.v===tipo));
   $("#addrBox").classList.toggle("hidden",tipo!=="entrega"); $("#pickBox").classList.toggle("hidden",tipo!=="retirada");
@@ -1071,8 +1102,13 @@ function validate(){
     toast("Escolha a região de entrega"); return false;
   }
   if(pag==="Cartão" && !cartao){ const c=$("#segCartao"); c.classList.add("err"); c.scrollIntoView({block:"center",behavior:"smooth"}); c.querySelector("button").focus({preventScroll:true}); toast("Escolha se o cartão é de crédito ou débito"); return false; }
+  if(combinado()){
+    const p=pixVal();
+    if(!$("#fPix").value.trim() || !isFinite(p) || p<=0){ $("#fPix").classList.add("err"); $("#fPix").focus(); toast("Digite o valor que vai no Pix, ex.: 16"); return false; }
+    if(p>=total()){ $("#fPix").classList.add("err"); $("#fPix").focus(); toast(`O Pix precisa ser menor que o total (${brl(total())})`); return false; }
+  }
   if(pag==="Dinheiro" && $("#fTroco").value.trim()){
-    const t=trocoVal(), min=total();
+    const t=trocoVal(), min=aCobrar();
     if(!isFinite(t) || t<=0){ $("#fTroco").classList.add("err"); $("#fTroco").focus(); toast("Digite só o valor do troco, ex.: 50"); return false; }
     if(t<min){ $("#fTroco").classList.add("err"); $("#fTroco").focus(); toast(`O troco precisa ser para pelo menos ${brl(min)}`); return false; }
   }
@@ -1121,7 +1157,8 @@ function buildMsg(){
     if(geo) m+=`📍 Localização (GPS, ~${geo.acc} m):\nhttps://maps.google.com/?q=${geo.lat},${geo.lng}\n`;
     m+=`\n`;
   }
-  m+=`*Pagamento:* ${pag==="Cartão" && cartao ? "Cartão de "+cartao : pag==="VR" ? "VR (vale-refeição)" : pag}`;
+  const metodo = pag==="Cartão" && cartao ? "Cartão de "+cartao : pag==="VR" ? "VR (vale-refeição)" : pag;
+  m+= combinado() ? `*Pagamento combinado:* Pix ${brl(pixVal())} + ${metodo} ${brl(aCobrar())}` : `*Pagamento:* ${metodo}`;
   if(pag==="Dinheiro"){ const t=trocoVal(); m+= t?` (troco para ${brl(t)})`:" (sem troco)"; }
   m+=`\n`;
   if(v("Obs")) m+=`*Observações:* ${v("Obs")}\n`;
@@ -1161,8 +1198,8 @@ function msgEntregador(){
   if(v("Ref")) m+=`Ref.: ${v("Ref")}\n`;
   if(locURL()) m+=`Localização: ${locURL()}\n`;
   let pg = pag==="Cartão" ? `Cartão de ${cartao||"crédito/débito"} (levar maquininha)` : pag==="VR" ? "VR - vale-refeição (levar maquininha)" : pag;
-  pg += ` · *${brl(total())}*`;
-  if(pag==="Dinheiro"){ const t=trocoVal(); pg += t ? ` (troco para ${brl(t)}: levar ${brl(Math.round((t-total())*100)/100)})` : " (sem troco)"; }
+  pg += combinado() ? ` · cobrar *${brl(aCobrar())}* (Pix de ${brl(pixVal())} vai direto à loja)` : ` · *${brl(total())}*`;
+  if(pag==="Dinheiro"){ const t=trocoVal(); pg += t ? ` (troco para ${brl(t)}: levar ${brl(Math.round((t-aCobrar())*100)/100)})` : " (sem troco)"; }
   m+=`Pagamento: ${pg}`;
   return m;
 }
