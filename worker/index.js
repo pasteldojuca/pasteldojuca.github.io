@@ -16,7 +16,7 @@ const HOSTS = /(^|\.)pasteldojuca\.com\.br$|^localhost$|^127\.0\.0\.1$/;   // s�
 const TTL = 24 * 3600;             // 24 horas
 const MAX = 900;                   // tamanho máximo da mensagem
 const ID_RE = /^[A-Za-z0-9]{10}$/;
-const FORMATO = /^\*ENTREGA\* · Pastello & Cia\nContato: [^\n]{1,120}\nEndereço: [^\n]{1,250}\n(Ref\.: [^\n]{1,200}\n)?(Localização: https:\/\/maps\.google\.com\/\?q=-?\d{1,3}\.\d{1,7},-?\d{1,3}\.\d{1,7}\n)?Pagamento: [^\n]{1,160}$/;
+const FORMATO = /^\*ENTREGA\* · Pastello & Cia\nContato: [^\n]{1,120}\nEndereço: [^\n]{1,250}\n(Ref\.: [^\n]{1,200}\n)?Localização: https:\/\/maps\.google\.com\/\?q=-?\d{1,3}\.\d{1,7},-?\d{1,3}\.\d{1,7}\nPagamento: [^\n]{1,160}$/;
 
 async function limpar(env) {
   if (!env.DB) return;
