@@ -27,6 +27,13 @@ const ESPERA_CSV = 15 * 60 * 1000;          // o CSV publicado pode atrasar algu
 export const slug = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const limpa = (s, max) => String(s ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const preco = v => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
+// WhatsApp brasileiro: 55 + DDD + 8 ou 9 dígitos (celular começa com 9)
+const numeroZap = v => {
+  let d = String(v ?? "").replace(/\D/g, "");
+  if (/^\d{10,11}$/.test(d)) d = "55" + d;
+  return /^55[1-9]{2}(9\d{8}|[2-5]\d{7})$/.test(d) ? d : "";
+};
+const fmtZap = d => d.length === 13 ? `(${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}` : `(${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}`;
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SEC, ...extra } });
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const deB64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -794,6 +801,41 @@ export async function painel(req, env, ctx) {
       ]);
       await registrar(env, quem, "trocou a senha", "outros aparelhos foram desconectados");
       return json({ ok: true });
+    }
+    case "whatsapp": {
+      // trocar o número que recebe os pedidos exige a senha de novo (protege contra um aparelho esquecido logado)
+      const ip = ipDe(req);
+      const espera = await bloqueioLogin(env, ip);
+      if (espera) return json({ erro: `Muitas tentativas. Tente de novo em ${Math.ceil(espera / 60000)} min.` }, 429);
+      const a = await ajustes(env, "senha");
+      if (typeof b.senha !== "string" || b.senha.length > 128 || !(await confereSenha(b.senha, a.senha))) {
+        await falhaLogin(env, ip); await registrar(env, quem, "senha errada", "ao trocar o WhatsApp");
+        return json({ erro: "Senha incorreta." }, 401);
+      }
+      const principal = numeroZap(b.principal), reserva = b.reserva ? numeroZap(b.reserva) : "";
+      if (!principal) return json({ erro: "Número de pedidos inválido. Use DDD + número, ex.: (75) 99119-8351." }, 400);
+      if (b.reserva && !reserva) return json({ erro: "Número reserva inválido. Use DDD + número, ou deixe em branco." }, 400);
+      const atuais = await env.DB.prepare("SELECT id, chave, categoria, item, descricao, preco, disponivel, pergunta FROM itens WHERE chave IN ('config/whatsapp', 'config/whatsapp-reserva')").all();
+      const porChave = Object.fromEntries(atuais.results.map(x => [x.chave, x]));
+      const ops = [], envios = [], mudou = [];
+      for (const [chave, nome, num] of [["config/whatsapp", "WhatsApp", principal], ["config/whatsapp-reserva", "WhatsApp reserva", reserva]]) {
+        const ex = porChave[chave], desc = num ? fmtZap(num) : "";
+        if (ex && numeroZap(ex.descricao) === num) continue;
+        if (!ex && !num) continue;
+        if (ex && !num) { ops.push(env.DB.prepare("DELETE FROM itens WHERE id = ?").bind(ex.id)); envios.push({ antiga: ex, linha: null }); }
+        else if (ex) { ops.push(env.DB.prepare("UPDATE itens SET descricao = ?, editado = ? WHERE id = ?").bind(desc, agora, ex.id)); envios.push({ antiga: ex, linha: { ...ex, descricao: desc } }); }
+        else {
+          const linha = { categoria: "Config", item: nome, descricao: desc, preco: 0, disponivel: "SIM", pergunta: "" };
+          ops.push(env.DB.prepare("INSERT INTO itens (chave, categoria, item, descricao, preco, disponivel, pergunta, ordem, editado) VALUES (?, 'Config', ?, ?, 0, 'SIM', '', 99990, ?) ON CONFLICT(chave) DO UPDATE SET descricao = excluded.descricao, editado = excluded.editado").bind(chave, nome, desc, agora));
+          envios.push({ antiga: null, linha });
+        }
+        mudou.push(`${nome}: ${ex ? ex.descricao : "—"} → ${desc || "—"}`);
+      }
+      if (!ops.length) return json({ ok: true, igual: true });
+      await env.DB.batch(ops);
+      await registrar(env, quem, "trocou o WhatsApp", mudou.join(" · "));
+      plano(() => enviarLote(env, envios));
+      return pronto();
     }
     case "sair": {
       await env.DB.prepare("DELETE FROM sessoes WHERE hash = ?").bind(s.hash).run();

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-oNHcGowfxDUqw2sxM7iY+/huzb5U14tDBQv2KQXnSIQ='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-0WW6r7zikDj2QBQF+Y2K2NNMQFRiZOhpRu8Kfyw8cQk='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -493,8 +493,6 @@ const CONFIG = {
   loja: "Pastello & Cia — O Pastel do Juca",
   whatsappPedidos: "5575991198351",   // número que recebe os pedidos
   whatsappReserva: "5575988544419",   // número reserva (aparece como alternativa no envio)
-  // Segurança: a planilha só pode alternar entre estes números (nunca um número de fora)
-  numerosPermitidos: ["5575991198351","5575988544419"],
   // Taxa de entrega por região (o cliente escolhe a região na etapa de entrega)
   regioes: [
     { nome: "Caldas do Jorro", taxa: 3 },
@@ -1347,16 +1345,16 @@ function aplicaTabela(h, rows){
     const ci=h.indexOf("categoria"), ni=h.indexOf("item"), di=h.indexOf("descricao"), pi=h.indexOf("preco"), ai=h.indexOf("disponivel"), qi=h.indexOf("pergunta");
     if(ci<0||ni<0||pi<0) throw new Error("colunas");
     const base={}; MENU.forEach(c=>base[slug(c.t)]=c);
-    const cats=[], map={};
+    const cats=[], map={}; let temZap=false, temReserva=false;
     rows.forEach(r=>{
       const cn=(r[ci]||"").trim(), nm=(r[ni]||"").trim();
       if(slug(cn)==="config"){
         const val=String((di<0?"":r[di])||r[pi]||"").replace(/\D/g,"");
-        const cand = /^55\d{10,11}$/.test(val) ? val : (/^\d{10,11}$/.test(val) ? "55"+val : "");
-        const okNum = CONFIG.numerosPermitidos.includes(cand) ? cand : "";
-        if(cand && !okNum) console.warn("Número da planilha ignorado: não está na lista de números permitidos.");
-        if(okNum && slug(nm)==="whatsapp") CONFIG.whatsappPedidos=okNum;
-        if(okNum && slug(nm)==="whatsapp-reserva") CONFIG.whatsappReserva=okNum;
+        // número trocado pelo painel da loja (que pede a senha); aceita só celular/fixo brasileiro válido
+        const cand = /^\d{10,11}$/.test(val) ? "55"+val : val;
+        const okNum = /^55[1-9]{2}(9\d{8}|[2-5]\d{7})$/.test(cand) ? cand : "";
+        if(okNum && slug(nm)==="whatsapp"){ CONFIG.whatsappPedidos=okNum; temZap=true; }
+        if(slug(nm)==="whatsapp-reserva"){ CONFIG.whatsappReserva=okNum; temReserva=true; }
         return;
       }
       const p=money(r[pi]||"");
@@ -1368,6 +1366,7 @@ function aplicaTabela(h, rows){
       c.items.push({n:nm, p:Math.round(p*100)/100, d:di<0?"":(r[di]||"").trim().slice(0,250), ask:qi<0?"":(r[qi]||"").trim().slice(0,60), g: old?old.g:null, off:["nao","n","esgotado","0","false","indisponivel"].includes(disp), dias: ai<0 ? (old?old.dias:null) : parseDias(r[ai]||"")});
     });
     if(!cats.length) throw new Error("vazia");
+    if(temZap && !temReserva) CONFIG.whatsappReserva="";   // reserva apagada no painel
     const baseCarrinho = cartSalvo || cart; cartSalvo = null;
     const antes = baseCarrinho.filter(l=>l && typeof l==="object").map(l=>({id:l.id, key:l.key || (l.id+"|"+(Array.isArray(l.ex)?l.ex:[]).join(",")+"|"+(typeof l.obs==="string"?l.obs.trim():"")), n:(ITEMS[l.id]&&ITEMS[l.id].n)||"Um item"}));
     buildMenu(cats); syncInfo();
