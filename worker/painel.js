@@ -478,7 +478,7 @@ export function validaLoja(o) {
     if (!slug(nome)) return [null, "Toda região precisa de um nome."];
     if (nomes.has(slug(nome))) return [null, `A região "${nome}" está repetida.`];
     if (!isFinite(taxa) || taxa < 0 || taxa > 50) return [null, `Taxa inválida em "${nome}" (de 0 a 50).`];
-    nomes.add(slug(nome)); regioes.push({ nome, taxa });
+    nomes.add(slug(nome)); regioes.push(r.semEntrega === true ? { nome, taxa, semEntrega: true } : { nome, taxa });
   }
   const taxaVR = preco(o.taxaVR);
   if (!isFinite(taxaVR) || taxaVR < 0 || taxaVR > 20) return [null, "Taxa do VR inválida (de 0 a 20)."];
@@ -729,6 +729,19 @@ export async function painel(req, env, ctx) {
       await setAjuste(env, "loja", JSON.stringify(l)).run();
       const dia = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][l.diaFechado] || "nenhuma folga";
       const hist = await registrar(env, quem, "mudou horários e taxas", `${l.abre}–${l.fecha} · folga: ${dia} · ${l.regioes.map(r => r.nome + " " + r.taxa).join(", ")} · VR ${l.taxaVR}`, { tipo: "ajustes", antes: { loja: a.loja || JSON.stringify(LOJA_PADRAO) } });
+      return pronto({ hist });
+    }
+    case "loja/entrega": {
+      // liga/desliga a entrega numa região (o site avisa o cliente e oferece a retirada)
+      const a = await ajustes(env, "loja");
+      const l = lerLoja(a.loja || "");
+      const r = l.regioes.find(x => slug(x.nome) === slug(limpa(b.nome, 30)));
+      if (!r) return json({ erro: "Região não encontrada. Atualize a página." }, 404);
+      if (typeof b.entrega !== "boolean") return json({ erro: "Dados inválidos." }, 400);
+      if (b.entrega === !r.semEntrega) return pronto();
+      const nova = { ...l, regioes: l.regioes.map(x => x === r ? (b.entrega ? { nome: x.nome, taxa: x.taxa } : { ...x, semEntrega: true }) : x) };
+      await setAjuste(env, "loja", JSON.stringify(nova)).run();
+      const hist = await registrar(env, quem, b.entrega ? "voltou a entregar" : "parou de entregar", r.nome, { tipo: "ajustes", antes: { loja: a.loja || JSON.stringify(LOJA_PADRAO) } });
       return pronto({ hist });
     }
     case "historico/desfazer": {

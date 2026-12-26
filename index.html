@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-0WW6r7zikDj2QBQF+Y2K2NNMQFRiZOhpRu8Kfyw8cQk='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-yNsRNzr0QTpUBvppI5iogs76848TvMjT3i/yOtpVP24='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -160,6 +160,8 @@ textarea:focus,.field input:focus,.field select:focus{border-color:var(--yellow)
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px}
 .seg button{padding:10px;border-radius:9px;font-weight:700;color:var(--muted)}
 .seg button.on{background:var(--yellow);color:#111}
+.seg button.sem{opacity:.55;text-decoration:line-through;text-decoration-thickness:1px}
+.seg button.sem small{text-decoration:none;display:block}
 .seg.three{grid-template-columns:1fr 1fr 1fr}
 .seg.four{grid-template-columns:repeat(4,1fr)}
 .seg.four button small{display:block;font-size:11px;font-weight:600;opacity:.8;margin-top:1px}
@@ -477,6 +479,18 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
   </div>
 </div>
 
+<!-- Aviso: região sem entrega -->
+<div class="cf-ov" id="regOv" role="alertdialog" aria-modal="true" aria-labelledby="regTitle">
+  <div class="cf">
+    <h3 id="regTitle">Sem entrega</h3>
+    <ul>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/><path d="M4 4l16 16"/></svg><span id="regTxt"></span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Você pode fazer o pedido normalmente e <strong>retirar no local</strong>. <span id="regEnd"></span></span></li>
+    </ul>
+    <div class="acts"><button class="btn ghost" id="regOk">Entendi</button><button class="btn" id="regRet">Retirar no local</button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -748,7 +762,7 @@ function syncInfo(){
     set("bloqueio-termos",`No dia em que a loja não abre (${DIAS[CONFIG.diaFechado]}), o envio de pedidos fica bloqueado.`);
   }
   set("taxaVR", brl(CONFIG.taxaVR)); $("#vrSmall").textContent="+ "+brl(CONFIG.taxaVR); $("#vrTaxa").textContent=brl(CONFIG.taxaVR);
-  set("taxas", CONFIG.regioes.map(r=>`${r.nome} ${r.taxa?brl(r.taxa):"grátis"}`).join("; "));
+  set("taxas", CONFIG.regioes.map(r=>`${r.nome} ${r.off?"sem entrega no momento":(r.taxa?brl(r.taxa):"grátis")}`).join("; "));
   set("tels",tels); set("tel-main",fmtTel(CONFIG.whatsappPedidos));
 }
 const toMin = s => { const [h,m]=s.split(":").map(Number); return h*60+m; };
@@ -948,13 +962,13 @@ const feeVal = () => (tipo==="entrega" && regiao!=null && CONFIG.regioes[regiao]
 const feePending = () => tipo==="entrega" && (regiao==null || !CONFIG.regioes[regiao]);
 function feeTxt(){
   if(tipo==="retirada") return "—";
-  if(feePending()){ const m=Math.min(...CONFIG.regioes.map(r=>r.taxa)); return `a partir de ${brl(m)}`; }
+  if(feePending()){ const t=CONFIG.regioes.filter(r=>!r.off).map(r=>r.taxa); return t.length?`a partir de ${brl(Math.min(...t))}`:"sem entrega"; }
   const t=feeVal(); return t ? brl(t) : "grátis";
 }
 const vrVal = () => pag==="VR" ? (Number(CONFIG.taxaVR)||0) : 0;
 function total(){ return subtotal() + feeVal() + vrVal(); }
 function renderRegioes(){
-  $("#segReg").innerHTML = CONFIG.regioes.map((r,i)=>`<button type="button" data-v="${i}" class="${i===regiao?"on":""}">${esc(r.nome)}<small>${r.taxa?brl(r.taxa):"grátis"}</small></button>`).join("");
+  $("#segReg").innerHTML = CONFIG.regioes.map((r,i)=>`<button type="button" data-v="${i}" class="${r.off?"sem":(i===regiao?"on":"")}"${r.off?` aria-label="${esc(r.nome)}: sem entrega no momento"`:""}>${esc(r.nome)}<small>${r.off?"sem entrega":(r.taxa?brl(r.taxa):"grátis")}</small></button>`).join("");
 }
 function renderLines(){
   if(!cart.length){ $("#lines").innerHTML=`<p class="empty">Seu pedido está vazio.</p>`; }
@@ -1000,7 +1014,31 @@ if(cust.regiaoNome){ const k=CONFIG.regioes.findIndex(r=>r.nome===cust.regiaoNom
 renderRegioes();
 function seg(el,cb){ el.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); cb(b.dataset.v); }); }
 seg($("#segTipo"),v=>{ tipo=v; syncTipo(); updSub(); });
-seg($("#segReg"),v=>{ regiao=+v; $("#segReg").classList.remove("err"); updSub(); });
+seg($("#segReg"),v=>{ const r=CONFIG.regioes[+v]; if(r && r.off){ renderRegioes(); abrirSemEntrega([r.nome],true); return; } regiao=+v; $("#segReg").classList.remove("err"); updSub(); });
+/* ----- Regiões sem entrega (ligado pelo painel da loja) ----- */
+function listaNomes(a){ return a.length<2 ? (a[0]||"") : a.slice(0,-1).join(", ")+" e "+a[a.length-1]; }
+function abrirSemEntrega(nomes,noPedido){
+  const todas = CONFIG.regioes.length>0 && CONFIG.regioes.every(r=>r.off);
+  $("#regTitle").textContent = todas ? "Sem entrega no momento" : "Sem entrega em "+listaNomes(nomes);
+  $("#regTxt").innerHTML = todas ? "No momento <strong>não estamos fazendo entregas</strong>." : `No momento não estamos entregando em <strong>${esc(listaNomes(nomes))}</strong>.`;
+  $("#regEnd").textContent = $("#pickBox").textContent.trim();
+  $("#regRet").classList.toggle("hidden", !noPedido);
+  $("#regOk").className = noPedido ? "btn ghost" : "btn";
+  $("#regOv").classList.add("show"); setTimeout(()=>$(noPedido?"#regRet":"#regOk").focus(),60);
+}
+function fecharSemEntrega(){ $("#regOv").classList.remove("show"); }
+$("#regOk").onclick=fecharSemEntrega;
+$("#regOv").addEventListener("click",e=>{ if(e.target.id==="regOv") fecharSemEntrega(); });
+$("#regRet").onclick=()=>{ fecharSemEntrega(); tipo="retirada"; syncTipo(); updSub(); toast("Retirada no local selecionada"); };
+document.addEventListener("keydown",e=>{ if(e.key==="Escape" && $("#regOv").classList.contains("show")) fecharSemEntrega(); });
+function avisoSemEntrega(){
+  const off=CONFIG.regioes.filter(r=>r.off).map(r=>r.nome), chave=off.join("|");
+  let visto=""; try{ visto=sessionStorage.getItem("pj_semEntrega")||""; }catch(e){}
+  if(!off.length){ try{ sessionStorage.removeItem("pj_semEntrega"); }catch(e){} return; }
+  if(visto===chave || openSheet || $("#cfOv").classList.contains("show")) return;
+  try{ sessionStorage.setItem("pj_semEntrega",chave); }catch(e){}
+  abrirSemEntrega(off,false);
+}
 function updSub(){ if(step===2) $("#ckSub").textContent=`Total: ${brl(total())}${feePending()?" + taxa de entrega":""}`; syncCombo(); }
 seg($("#segPag"),v=>{ pag=v; $("#trocoBox").classList.toggle("hidden",v!=="Dinheiro"); $("#cartaoBox").classList.toggle("hidden",v!=="Cartão"); $("#vrHint").classList.toggle("hidden",v!=="VR"); updSub(); renderLines(); });
 $("#fCombo").addEventListener("change",()=>{ syncCombo(); if(combinado()) setTimeout(()=>$("#fPix").focus(),50); });
@@ -1095,6 +1133,7 @@ function telFmt(t){
 function trocoVal(){ const t=$("#fTroco").value.trim(); if(!t) return 0; const n=money(t); return isFinite(n)?Math.round(n*100)/100:NaN; }
 function validate(){
   $("#fTroco").classList.remove("err");
+  if(tipo==="entrega" && feePending() && CONFIG.regioes.every(r=>r.off)){ abrirSemEntrega([],true); return false; }
   if(tipo==="entrega" && feePending()){
     $("#segReg").classList.add("err"); $("#segReg").scrollIntoView({block:"center",behavior:"smooth"});
     toast("Escolha a região de entrega"); return false;
@@ -1314,13 +1353,14 @@ function aplicaLoja(L){
   if(!hora.test(L.abre) || !hora.test(L.fecha) || L.abre===L.fecha) return;
   const dia=Number(L.diaFechado); if(!Number.isInteger(dia) || dia<-1 || dia>6) return;
   if(!Array.isArray(L.regioes) || !L.regioes.length || L.regioes.length>12) return;
-  const regs=L.regioes.filter(r=>r && typeof r.nome==="string" && r.nome.trim() && isFinite(+r.taxa) && +r.taxa>=0 && +r.taxa<=50).map(r=>({nome:r.nome.trim().slice(0,30), taxa:Math.round(+r.taxa*100)/100}));
+  const regs=L.regioes.filter(r=>r && typeof r.nome==="string" && r.nome.trim() && isFinite(+r.taxa) && +r.taxa>=0 && +r.taxa<=50).map(r=>({nome:r.nome.trim().slice(0,30), taxa:Math.round(+r.taxa*100)/100, off:r.semEntrega===true}));
   if(!regs.length) return;
   const vr=+L.taxaVR; if(!isFinite(vr) || vr<0 || vr>20) return;
   const atual = regiao!=null && CONFIG.regioes[regiao] ? CONFIG.regioes[regiao].nome : (cust && cust.regiaoNome) || "";
   Object.assign(CONFIG,{abre:L.abre, fecha:L.fecha, diaFechado:dia, regioes:regs, taxaVR:vr});
-  const k=regs.findIndex(r=>r.nome===atual); regiao = k>=0 ? k : null;
+  const k=regs.findIndex(r=>r.nome===atual && !r.off); regiao = k>=0 ? k : null;
   renderRegioes(); syncInfo(); renderStatus(); if(typeof updSub==="function") updSub();
+  avisoSemEntrega();
 }
 /* Link direto para um item: /#i=categoria--item (usado pelo painel em "Ver no site") */
 function abrirDoLink(){
