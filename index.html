@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-NORsEDum31GNuQVqBEknB64/V1SnvTp/9H70viGCi+c='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-VWBGNMjc5SGe0EVcqu0TUoVIubogg/J5dq9MhoFgOc4='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -841,7 +841,7 @@ function render(filter=""){
   CATS.forEach(c=>{
     const list = q ? c.items.filter(i=>norm(i.n+" "+i.d+" "+c.t).includes(q)) : c.items;
     if(!list.length) return; any=true;
-    html += `<section class="cat" id="cat-${c.id}"><div class="cat-h"><h2>${esc(c.t)}${c.sub?`<small>${esc(c.sub)}</small>`:""}</h2><div class="arrs"><button class="arr" data-d="-1" aria-label="Itens anteriores de ${esc(c.t)}" disabled>${ICON_ARR}</button><button class="arr" data-d="1" aria-label="Próximos itens de ${esc(c.t)}">${ICON_ARR}</button></div></div>${c.note?`<p class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>${esc(c.note)}</p>`:""}<div class="items">`;
+    html += `<section class="cat" id="cat-${c.id}"><div class="cat-h"><h2>${esc(c.t)}${c.sub?`<small>${esc(c.sub)}</small>`:""}</h2><div class="arrs"><button class="arr" data-d="-1" aria-label="Itens anteriores de ${esc(c.t)}" disabled>${ICON_ARR}</button><button class="arr" data-d="1" aria-label="Próximos itens de ${esc(c.t)}">${ICON_ARR}</button></div></div>${c.note?`<p class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7.5v5.5M12 16.6v.01"/></svg>${esc(c.note)}</p>`:""}<div class="items">`;
     list.forEach(i=>{
       const n = cart.filter(l=>l.id===i.id).reduce((s,l)=>s+l.q,0);
       const dsc = [i.d, i.cat && i.cat.cardNote].filter(Boolean).join(" · ");
