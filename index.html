@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-KViXZJhnirhVgYlhhSdulXuw9n+Ha38PIeGNv90PNu8='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-P1rsugs2F5mdIxTUUxA4gHcV1OZ7+rUC+85GS9V6weA='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Pastello & Cia — Cardápio e Pedidos</title>
@@ -253,8 +253,7 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
   .cf{padding:16px 18px 14px}.cf ul{margin:10px 0 12px;gap:8px}
 }
 .cat-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:1.5px solid rgba(246,178,26,.45);margin-bottom:14px}
-.cat-n{font:700 14px "Barlow Condensed",Barlow,sans-serif;color:var(--yellow);letter-spacing:.06em;text-transform:uppercase;margin-left:auto;white-space:nowrap;padding-bottom:2px}
-.cat-h .arrs{margin-left:10px}
+.cat-h .arrs{margin-left:auto}
 .arrs{display:none}
 @media (min-width:1024px){
   .wrap{max-width:1240px;padding:0 32px}
@@ -851,9 +850,6 @@ function renderStatus(){
 }
 
 /* ----- Cardápio ----- */
-/* Quantos itens da categoria dá para pedir agora (some quem está esgotado ou fora do dia) */
-function catConta(c){ const tot=c.items.length, disp=c.items.filter(i=>!i.off && hojeTem(i)).length, nome=/past[eé]is|pastel|coxinha|churro/i.test(c.t)?"sabores":"opções";
-  return disp===tot ? `<span class="cat-n">${tot} ${nome}</span>` : `<span class="cat-n">${disp} de ${tot} ${disp===1?"disponível":"disponíveis"}</span>`; }
 function render(filter=""){
   const q = filter.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
   const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
@@ -861,7 +857,7 @@ function render(filter=""){
   CATS.forEach(c=>{
     const list = q ? c.items.filter(i=>norm(i.n+" "+i.d+" "+c.t).includes(q)) : c.items;
     if(!list.length) return; any=true;
-    html += `<section class="cat" id="cat-${c.id}"><div class="cat-h"><h2>${esc(c.t)}${c.sub?`<small>${esc(c.sub)}</small>`:""}</h2>${catConta(c)}<div class="arrs"><button class="arr" data-d="-1" aria-label="Itens anteriores de ${esc(c.t)}" disabled>${ICON_ARR}</button><button class="arr" data-d="1" aria-label="Próximos itens de ${esc(c.t)}">${ICON_ARR}</button></div></div>${c.note?`<p class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7.5v5.5M12 16.6v.01"/></svg>${esc(c.note)}</p>`:""}<div class="items">`;
+    html += `<section class="cat" id="cat-${c.id}"><div class="cat-h"><h2>${esc(c.t)}${c.sub?`<small>${esc(c.sub)}</small>`:""}</h2><div class="arrs"><button class="arr" data-d="-1" aria-label="Itens anteriores de ${esc(c.t)}" disabled>${ICON_ARR}</button><button class="arr" data-d="1" aria-label="Próximos itens de ${esc(c.t)}">${ICON_ARR}</button></div></div>${c.note?`<p class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7.5v5.5M12 16.6v.01"/></svg>${esc(c.note)}</p>`:""}<div class="items">`;
     list.forEach(i=>{
       const n = cart.filter(l=>l.id===i.id).reduce((s,l)=>s+l.q,0);
       const dsc = [i.d, i.cat && i.cat.cardNote].filter(Boolean).join(" · ");
