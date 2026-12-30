@@ -28,6 +28,7 @@
 <link rel="preload" href="fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:'Anton';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/anton-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-style:normal;font-weight:100;font-display:swap;src:url(fonts/barlow-latin-100-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format('woff2')}
@@ -237,8 +238,7 @@ pre.msg{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--lin
 .legal ul{padding-left:18px;margin:4px 0}
 .legal li{margin:4px 0}
 .legal .upd{color:var(--muted);font-size:13px;margin-top:2px}
-.flink{color:var(--yellow);font-weight:600;font-size:15.5px;padding:6px 4px 8px;min-height:44px;margin-top:4px}
-.flink span{display:block;padding-bottom:4px;border-bottom:1.5px solid}
+.flink{color:var(--yellow);font-family:Barlow,system-ui,sans-serif;font-weight:100;font-size:10px;letter-spacing:.02em;padding:6px 8px;min-height:44px;margin-top:2px}
 .flink:hover{color:var(--cream)}
 .toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-20px);background:var(--text);color:#111;font-weight:700;padding:10px 16px;border-radius:99px;z-index:60;opacity:0;transition:.2s;pointer-events:none;font-size:14px}
 .toast.show{opacity:1;transform:translate(-50%,0)}
